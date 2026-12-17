@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "release/quickquote-mvp"]
+  pull_request:
+    branches: [main, "release/quickquote-mvp"]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: quickquote
+          POSTGRES_PASSWORD: quickquote
+          POSTGRES_DB: quickquote_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quickquote"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # setup-node's `cache: pnpm` fails while pnpm-lock.yaml is absent from
+      # the base branch; this key-based cache no-ops until the lock file lands.
+      - name: Get pnpm store directory
+        id: pnpm-store
+        run: echo "dir=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.dir }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      # The base starts bare (README-only), so guard the app checks on
+      # package.json existing; they run fully once the app lands via PR #1.
+      - name: Install dependencies
+        if: hashFiles('package.json') != ''
+        env:
+          # Browsers are installed explicitly below, into a cached directory.
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        if: hashFiles('package.json') != ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        if: hashFiles('package.json') != ''
+        run: npx playwright install --with-deps chromium
+
+      - name: Generate Prisma client
+        if: hashFiles('package.json') != ''
+        run: pnpm db:generate
+
+      - name: Lint
+        if: hashFiles('package.json') != ''
+        run: pnpm lint
+
+      - name: Typecheck
+        if: hashFiles('package.json') != ''
+        run: pnpm typecheck
+
+      - name: Test
+        if: hashFiles('package.json') != ''
+        env:
+          TEST_DATABASE_URL: postgresql://quickquote:quickquote@localhost:5432/quickquote_test
+        run: pnpm test
+
+      # Compiles every route including the Playwright PDF route (no browser
+      # render happens here — PDF rendering is smoke-tested manually, not in CI).
+      - name: Build
+        if: hashFiles('package.json') != ''
+        env:
+          # The build never contacts the database; a syntactically valid
+          # PostgreSQL URL is all Prisma needs to compile the schema.
+          DATABASE_URL: "postgresql://build:build@localhost:5432/build"
+        run: pnpm build
+
+      # Stage 19: page smoke checks — NOT optional, they run in this standard
+      # job on every PR. The Stage 18 bug (500 on /quotes/[quoteId]) passed CI
+      # because no check ever requested the rendered pages; this step closes
+      # that gap. It runs the built app with `next start` against the same
+      # real PostgreSQL 16 service, then drives it with Playwright Chromium
+      # (already installed above for the PDF route): every key page must
+      # answer 200 and render its key content — login/signup forms, the
+      # dashboard list, the quote page status badge, the public link with the
+      # approve button, and the print layout. Session pages are reached with
+      # a real login of the seeded demo user.
+      - name: Apply migrations and seed
+        if: hashFiles('package.json') != ''
+        env:
+          DATABASE_URL: postgresql://quickquote:quickquote@localhost:5432/quickquote_test
+        run: pnpm db:deploy && pnpm db:seed
+
+      - name: Page smoke checks (production build)
+        if: hashFiles('package.json') != ''
+        env:
+          DATABASE_URL: postgresql://quickquote:quickquote@localhost:5432/quickquote_test
+          SMOKE_BASE_URL: http://localhost:3100
+          # Production-mode requirements (src/instrumentation.ts fails fast
+          # without it): the smoke server runs with NODE_ENV=production.
+          APP_URL: http://localhost:3100
+          AUTH_SECRET: ci-smoke-secret-not-used-for-real-users
+        run: |
+          npx next start -p 3100 &
+          server_pid=$!
+          for i in $(seq 1 30); do
+            curl -sf -o /dev/null http://localhost:3100/login && break
+            sleep 1
+          done
+          npx vitest run tests/pages.smoke.test.ts
+          kill $server_pid

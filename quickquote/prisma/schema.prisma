@@ -1,0 +1,393 @@
+// Enum-like columns are String with documented allowed values,
+// monetary amounts are always stored in minor units (cents).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // PostgreSQL 16 — the only supported database, local dev included
+  // (docker-compose.yml runs the dev instance; see README "Deployment").
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  // "FREE" | "PRO"
+  plan     String  @default("FREE")
+  proUntil DateTime?
+  isAdmin  Boolean @default(false)
+  // Deactivated users cannot sign in (checked in auth) — existing data is kept.
+  isActive Boolean @default(true)
+  // Sessions issued before this moment are dead (owner review round 3):
+  // a password change or an admin deactivation stamps it, and every API
+  // request compares the token's iat against it. Null = never invalidated.
+  sessionInvalidatedAt DateTime?
+  // "en" | "ru"
+  locale String @default("en")
+
+  companyProfile CompanyProfile?
+  clients        Client[]
+  catalogItems   CatalogItem[]
+  quotes         Quote[]
+  usageCounters  UsageCounter[]
+  payments       Payment[]
+  paymentIntents PaymentIntent[]
+  authTokens     AuthToken[]
+  auditActions   AuditLog[]      @relation("AuditLogActor")
+  auditTargets   AuditLog[]      @relation("AuditLogTarget")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CompanyProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Required
+  companyName String
+  legalName   String?
+  taxId       String?
+  licenseNumber String?
+  regNumber   String?
+  address     String?
+  phone       String?
+  email       String?
+  website     String?
+
+  // Banking details
+  bankName    String?
+  bankAccount String?
+  bankBic     String?
+  corrAccount String?
+
+  // Branding & document defaults
+  logoUrl     String?
+  brandColor  String  @default("#4F46E5")
+  currency    String  @default("USD")
+  // "NONE" | "EXCLUSIVE" | "INCLUSIVE"
+  defaultTaxMode  String  @default("EXCLUSIVE")
+  defaultTaxRate  Float   @default(0)
+  defaultTaxLabel String  @default("Sales tax")
+  defaultPaymentTerms String?
+  defaultValidityDays Int     @default(14)
+  defaultNotes        String?
+  numberPrefix        String  @default("QT")
+  // "LETTER" | "A4"
+  pageSize String @default("LETTER")
+  // "en" | "ru"
+  documentLocale String @default("en")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Client {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name          String
+  contactPerson String?
+  email         String?
+  phone         String?
+  address       String?
+  taxId         String?
+  notes         String?
+  deletedAt     DateTime?
+
+  quotes Quote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, name])
+  @@index([userId, deletedAt])
+}
+
+model CatalogItem {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name        String // max 200 chars, validated at app level
+  description String? // max 500 chars, validated at app level
+  unit        String?
+  unitPrice   Int // minor units
+  taxRate     Float?
+  category    String?
+  isArchived  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, isArchived])
+}
+
+model Quote {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "QUOTE" | "ESTIMATE"
+  type String @default("QUOTE")
+  // Unique per user, human-facing
+  number String
+  title  String?
+  // "DRAFT" | "SENT" | "APPROVED" | "REJECTED"
+  status String @default("DRAFT")
+
+  clientId  String?
+  client    Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  // Immutable copies of client/company data at issue time
+  clientSnapshot  Json
+  companySnapshot Json
+
+  issueDate DateTime
+  validUntil DateTime?
+
+  currency String
+  // "NONE" | "EXCLUSIVE" | "INCLUSIVE"
+  taxMode       String
+  taxRate       Float
+  // "NONE" | "PERCENT" | "FIXED"
+  discountType  String  @default("NONE")
+  discountValue Float   @default(0)
+  notes         String? // max 3000 chars, validated at app level
+  paymentTerms  String?
+
+  subtotal    Int
+  discountTotal Int
+  taxTotal    Int
+  total       Int
+
+  publicToken   String? @unique
+  publicEnabled Boolean @default(false)
+
+  sentAt        DateTime?
+  firstViewedAt DateTime?
+  lastViewedAt  DateTime?
+  viewCount     Int       @default(0)
+
+  decidedAt         DateTime?
+  decisionByName    String?
+  decisionComment   String?
+  decisionIp        String?
+  decisionUserAgent String?
+
+  deletedAt DateTime?
+
+  items  QuoteItem[]
+  events QuoteEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, number])
+  @@index([userId, status, createdAt])
+  @@index([userId, number])
+  @@index([publicToken])
+}
+
+model QuoteItem {
+  id      String @id @default(cuid())
+  quoteId String
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  position Int
+
+  catalogItemId String?
+  name          String
+  description   String?
+  unit          String?
+  quantity      Float // 3 decimal places, validated at app level
+  unitPrice     Int // minor units
+  discountPercent Float @default(0) // 0-100
+  taxRate       Float?
+  lineTotal     Int // minor units
+  isSection     Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([quoteId, position])
+}
+
+model QuoteEvent {
+  id      String @id @default(cuid())
+  quoteId String
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  // "CREATED" | "UPDATED" | "SENT" | "VIEWED" | "APPROVED" | "REJECTED" | "REOPENED" | "PDF_DOWNLOADED"
+  type String
+  meta Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([quoteId, createdAt])
+}
+
+model UsageCounter {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "YYYY-MM"
+  period        String
+  quotesCreated Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, period])
+}
+
+model Payment {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "paypal" | "manual" | "mock"
+  provider        String
+  providerOrderId String  @unique
+  providerEventId String?
+  // "PRO_MONTHLY" | "PRO_ANNUAL"
+  plan        String
+  amountCents Int
+  currency    String
+  periodDays  Int
+  // "COMPLETED" | "REFUNDED" | "FAILED"
+  status String
+  // Refund notes, promo application details, webhook payload references.
+  meta Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model PaymentIntent {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "paypal"
+  provider        String
+  providerOrderId String @unique
+  // "PRO_MONTHLY" | "PRO_ANNUAL"
+  plan       String
+  promoCode  String?
+  // Price freeze (owner review round 3): the promo is validated ONCE, at
+  // order creation; capture and the webhook compare the captured amount
+  // against this frozen expectation instead of revalidating the code.
+  expectedAmountCents Int
+  expectedCurrency    String
+  basePeriodDays      Int
+  promoExtraDays      Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model PromoCode {
+  id String @id @default(cuid())
+
+  code String @unique
+  // "EXTRA_DAYS" | "PERCENT_OFF"
+  type    String
+  value   Int
+  maxUses Int?
+  usedCount Int     @default(0)
+  expiresAt DateTime?
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+
+  actorUserId  String?
+  actor        User?   @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  targetUserId String?
+  target       User?   @relation("AuditLogTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  action String
+  meta   Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([action, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+model RateLimitBucket {
+  // "login:<ip>:<email>", "register:<ip>", "forgot:<ip>:<email>",
+  // "qpage:<ip>:<token>", "pdf:<userId>" — see src/lib/rate-limit.ts.
+  key String @id
+  // Start of the current fixed window (epoch-aligned). A request that finds a
+  // stale window resets the row; the conditional updates in rate-limit.ts
+  // make concurrent resets safe.
+  windowStart DateTime
+  count Int @default(0)
+
+  @@index([windowStart])
+}
+
+model PendingWebhookEvent {
+  id String @id @default(cuid())
+
+  // PayPal event id (the webhook body's "id") — unique: a replayed delivery
+  // collapses into this row instead of creating a second one.
+  providerEventId String @unique
+
+  // PayPal event type, e.g. "PAYMENT.CAPTURE.REFUNDED".
+  kind String
+
+  // Denormalized from the payload for admin visibility without a JSON read.
+  orderId     String?
+  captureId   String?
+  amountCents Int?
+
+  // The raw verified webhook body — the source of truth for reprocessing.
+  payload Json
+
+  // Grows by one on every failed reconciliation pass; a healthy event is
+  // processed on the first one.
+  attempts  Int     @default(0)
+  lastError String?
+
+  receivedAt DateTime  @default(now())
+  processedAt DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  @@index([processedAt, receivedAt])
+}
+
+model AuthToken {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // "PASSWORD_RESET" | "EMAIL_VERIFY"
+  type String
+  // SHA-256 hex of the one-time token; raw token is only ever emailed
+  tokenHash String @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, type])
+}
