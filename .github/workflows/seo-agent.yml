@@ -2,7 +2,7 @@ name: SEO Agent
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/seo-provider-secrets]
     paths:
       - "agent/**"
       - "data/keywords.json"
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.provider_check == false }}
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.provider_check == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -71,7 +71,7 @@ jobs:
           git push origin HEAD:main
 
   check-provider:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.provider_check == true }}
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/fix/seo-provider-secrets') || (github.event_name == 'workflow_dispatch' && inputs.provider_check == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
