@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 #   AI_BASE_URL / AI_MODEL
 # Keys are never stored in the repository or data/providers.json.
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 TEMPERATURE = 0.4
 MAX_TOKENS = 3500
 MAX_ATTEMPTS = 3
