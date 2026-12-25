@@ -198,6 +198,11 @@ def _request_from_provider(provider: dict[str, str], filled_prompt: str) -> str:
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
+            request_kwargs: dict[str, Any] = {}
+            if model.startswith("openai/gpt-oss"):
+                # Reasoning models spend output tokens on hidden reasoning;
+                # keep it low so the article body is not truncated.
+                request_kwargs["reasoning_effort"] = "low"
             response = client.chat.completions.create(
                 model=model,
                 temperature=TEMPERATURE,
@@ -206,6 +211,7 @@ def _request_from_provider(provider: dict[str, str], filled_prompt: str) -> str:
                     {"role": "system", "content": SYSTEM_MESSAGE},
                     {"role": "user", "content": filled_prompt},
                 ],
+                **request_kwargs,
             )
             content = response.choices[0].message.content
             if content is None:

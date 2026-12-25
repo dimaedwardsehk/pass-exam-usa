@@ -47,7 +47,8 @@ def main() -> int:
             response = client.chat.completions.create(
                 model=model,
                 temperature=0,
-                max_tokens=5,
+                max_tokens=64,
+                reasoning_effort="low",
                 messages=[{"role": "user", "content": "Reply with the single word OK."}],
             )
             content = (response.choices[0].message.content or "").strip()
