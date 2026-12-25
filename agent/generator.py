@@ -17,31 +17,15 @@ from slugify import slugify
 logger = logging.getLogger(__name__)
 
 # --- Provider configuration -------------------------------------------------
-# The agent rotates over a POOL of providers (the "revolver"). The pool can be
-# configured in EITHER of two places (checked in this order):
-#
-#   1. data/providers.json  -- a plain JSON file committed to the repo. This is
-#      the simplest option and needs NO GitHub Actions secrets and NO workflow
-#      changes. Format: a JSON array of objects. The api key may be given either
-#      as "api_key" (one string) or as "api_key_parts" (a list of string
-#      fragments that are concatenated). Splitting the key into parts keeps
-#      GitHub secret scanning from rejecting the commit. NOTE: anything
-#      committed to a public repo is publicly visible; use disposable/free keys
-#      and rotate them if needed.
-#
-#   2. The AI_PROVIDERS environment variable (same JSON array format), typically
-#      wired from a GitHub Actions secret.
-#
-# If neither is present, it falls back to a single provider built from
-# AI_API_KEY / AI_BASE_URL / AI_MODEL.
-#
-# The code tries each provider in order and returns the first success. If a
-# provider fails (e.g. rate limit), its exact error is recorded and the next
-# one is tried.
-DEFAULT_BASE_URL = "https://api.pioneer.ai/v1"
-DEFAULT_MODEL = "5a01010b-395b-48c7-b931-0ece022b1e12"
+# One AI provider is configured through GitHub Actions Secrets:
+#   AI_API_KEY  -- fresh Groq API key (repository secret)
+# Optional non-secret overrides can be supplied as environment variables:
+#   AI_BASE_URL / AI_MODEL
+# Keys are never stored in the repository or data/providers.json.
+DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 TEMPERATURE = 0.4
-MAX_TOKENS = 3500
+MAX_TOKENS = 6000
 MAX_ATTEMPTS = 3
 RETRY_DELAYS = (1, 2, 4)
 META_MIN_LENGTH = 70
@@ -161,96 +145,22 @@ def _fill_prompt(
     return filled_prompt
 
 
-def _extract_api_key(item: dict[str, Any]) -> str:
-    """Read the api key from an item, supporting a split 'api_key_parts' list."""
-    api_key = str(item.get("api_key") or item.get("key") or "").strip()
-    if api_key:
-        return api_key
-    parts = item.get("api_key_parts")
-    if isinstance(parts, list) and parts:
-        return "".join(str(part) for part in parts).strip()
-    return ""
-
-
-def _coerce_providers(data: Any) -> list[dict[str, str]]:
-    """Normalize a parsed JSON array into a clean provider list."""
-    if not isinstance(data, list):
-        raise RuntimeError("Providers config must be a JSON array of objects.")
-    providers: list[dict[str, str]] = []
-    for idx, item in enumerate(data):
-        if not isinstance(item, dict):
-            continue
-        api_key = _extract_api_key(item)
-        if not api_key or api_key.startswith("$"):
-            continue
-        providers.append(
-            {
-                "name": str(item.get("name") or f"provider_{idx + 1}"),
-                "api_key": api_key,
-                "base_url": str(item.get("base_url") or DEFAULT_BASE_URL).strip(),
-                "model": str(item.get("model") or DEFAULT_MODEL).strip(),
-            }
-        )
-    return providers
-
-
 def _load_providers() -> list[dict[str, str]]:
-    """Build the ordered provider pool (the revolver).
-
-    Priority:
-      1. data/providers.json committed in the repo (a JSON array). Needs no
-         GitHub Actions secret and no workflow expression syntax.
-      2. The AI_PROVIDERS environment variable (a JSON array).
-      3. Legacy single provider from AI_API_KEY / AI_BASE_URL / AI_MODEL.
-    """
-    # 1. Committed providers file.
-    repo_root = Path(__file__).resolve().parent.parent
-    providers_file = repo_root / "data" / "providers.json"
-    if providers_file.exists():
-        try:
-            file_data = json.loads(providers_file.read_text(encoding="utf-8"))
-            file_providers = _coerce_providers(file_data)
-        except (json.JSONDecodeError, OSError, RuntimeError) as exc:
-            logger.warning("Ignoring invalid data/providers.json: %s", exc)
-            file_providers = []
-        if file_providers:
-            logger.info(
-                "Loaded %d provider(s) from data/providers.json.",
-                len(file_providers),
-            )
-            return file_providers
-
-    # 2. AI_PROVIDERS env var (only treat as config if it looks like JSON).
-    raw = os.getenv("AI_PROVIDERS")
-    if raw and raw.strip().startswith("["):
-        try:
-            env_data = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise RuntimeError(f"AI_PROVIDERS is not valid JSON: {exc}")
-        env_providers = _coerce_providers(env_data)
-        if env_providers:
-            return env_providers
+    """Build the provider from environment variables set by GitHub Actions."""
+    api_key = (os.getenv("AI_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()
+    if not api_key or api_key.startswith("$"):
         raise RuntimeError(
-            "AI_PROVIDERS is set but contains no usable provider (each entry "
-            "needs at least an 'api_key')."
+            "No AI provider configured. Add the AI_API_KEY secret in "
+            "GitHub Actions -> Settings -> Secrets and variables -> Actions."
         )
-
-    # 3. Legacy single provider from individual env vars.
-    legacy_key = os.getenv("AI_API_KEY") or os.getenv("OPENAI_API_KEY")
-    if legacy_key and legacy_key.strip() and not legacy_key.strip().startswith("$"):
-        return [
-            {
-                "name": "legacy_env",
-                "api_key": legacy_key.strip(),
-                "base_url": (os.getenv("AI_BASE_URL") or DEFAULT_BASE_URL).strip(),
-                "model": (os.getenv("AI_MODEL") or DEFAULT_MODEL).strip(),
-            }
-        ]
-
-    raise RuntimeError(
-        "No AI providers configured. Add data/providers.json (a JSON array) or "
-        "set the AI_PROVIDERS secret."
-    )
+    return [
+        {
+            "name": "groq_env",
+            "api_key": api_key,
+            "base_url": (os.getenv("AI_BASE_URL") or DEFAULT_BASE_URL).strip(),
+            "model": (os.getenv("AI_MODEL") or DEFAULT_MODEL).strip(),
+        }
+    ]
 
 
 def _request_article(filled_prompt: str) -> str:
@@ -288,6 +198,11 @@ def _request_from_provider(provider: dict[str, str], filled_prompt: str) -> str:
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
+            request_kwargs: dict[str, Any] = {}
+            if model.startswith("openai/gpt-oss"):
+                # Reasoning models spend output tokens on hidden reasoning;
+                # keep it low so the article body is not truncated.
+                request_kwargs["reasoning_effort"] = "low"
             response = client.chat.completions.create(
                 model=model,
                 temperature=TEMPERATURE,
@@ -296,6 +211,7 @@ def _request_from_provider(provider: dict[str, str], filled_prompt: str) -> str:
                     {"role": "system", "content": SYSTEM_MESSAGE},
                     {"role": "user", "content": filled_prompt},
                 ],
+                **request_kwargs,
             )
             content = response.choices[0].message.content
             if content is None:
