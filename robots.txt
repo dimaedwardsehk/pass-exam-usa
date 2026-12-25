@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://passexamusa.org/sitemap.xml

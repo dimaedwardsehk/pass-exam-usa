@@ -1,0 +1,23 @@
+{
+  "name": "SmetaMaster SM29",
+  "short_name": "SmetaMaster SM29",
+  "display": "standalone",
+  "start_url": "./",
+  "background_color": "#121a28",
+  "theme_color": "#121a28",
+  "icons": [
+    {
+      "src": "./192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "./512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "id": "./",
+  "scope": "./",
+  "lang": "ru"
+}
