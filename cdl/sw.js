@@ -1,4 +1,4 @@
-const CACHE = 'cdl-master-prep-redesign-v1';
+const CACHE = 'cdl-master-prep-redesign-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './manifest.webmanifest',
   './data/questions.json',
   './data/topics.json',
+  './data/manual_sections.json',
   './pwa/icon-192.png',
   './pwa/icon-512.png',
   './favicon.ico'

@@ -108,6 +108,24 @@
     "color": "#F59E0B"
   },
   {
+    "id": "doubles-triples",
+    "title": {
+      "en": "Doubles & Triples",
+      "ru": "Сдвоенные и строенные составы",
+      "es": "Dobles y triples",
+      "pl": "Zestawy podwójne i potrójne"
+    },
+    "summary": {
+      "en": "Coupling and uncoupling doubles/triples, converter dollies, rearward amplification and safe handling.",
+      "ru": "Сцепка и расцепка сдвоенных/строенных составов, конвертерные догги, усиление раскачки и безопасное управление.",
+      "es": "Acoplamiento y desacople de dobles/triples, dollies convertidores, amplificación trasera y manejo seguro.",
+      "pl": "Sprzęganie i rozłączanie zestawów podwójnych/potrójnych, wózki konwertujące, wzmocnienie tylne i bezpieczna jazda."
+    },
+    "icon": "link",
+    "emoji": "🔗",
+    "color": "#6366F1"
+  },
+  {
     "id": "pre-trip-inspection",
     "title": {
       "en": "Pre-Trip Inspection",
