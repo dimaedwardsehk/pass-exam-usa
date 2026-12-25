@@ -42,6 +42,7 @@ def main() -> int:
             print(f"Models listed: {len(available)} | selected model listed: {model_listed}")
             if not model_listed:
                 print("FAIL: selected model is not in the provider's model list")
+                print("Available models: " + ", ".join(sorted(available)))
                 continue
             response = client.chat.completions.create(
                 model=model,
