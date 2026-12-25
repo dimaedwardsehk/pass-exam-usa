@@ -7,7 +7,6 @@ on:
       - "agent/**"
       - "data/keywords.json"
       - "data/sources.json"
-      - "data/providers.json"
       - ".github/workflows/seo-agent.yml"
   schedule:
     - cron: "0 12 */2 * *"
@@ -27,6 +26,10 @@ jobs:
     env:
       PYTHONUNBUFFERED: "1"
       TZ: "UTC"
+      AI_API_KEY: ${{ secrets.AI_API_KEY }}
+      AI_BASE_URL: ${{ secrets.AI_BASE_URL }}
+      AI_MODEL: ${{ secrets.AI_MODEL }}
+      AI_PROVIDERS: ${{ secrets.AI_PROVIDERS }}
     steps:
       - uses: actions/checkout@v4
         with:
