@@ -38,8 +38,8 @@ logger = logging.getLogger(__name__)
 # The code tries each provider in order and returns the first success. If a
 # provider fails (e.g. rate limit), its exact error is recorded and the next
 # one is tried.
-DEFAULT_BASE_URL = "https://api.pioneer.ai/v1"
-DEFAULT_MODEL = "5a01010b-395b-48c7-b931-0ece022b1e12"
+DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_MODEL = "llama-3.3-70b-versatile"
 TEMPERATURE = 0.4
 MAX_TOKENS = 3500
 MAX_ATTEMPTS = 3
