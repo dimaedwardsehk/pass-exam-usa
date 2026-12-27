@@ -1,6 +1,6 @@
 {
-  "name": "SmetaMaster SM29",
-  "short_name": "SmetaMaster SM29",
+  "name": "SmetaMaster SM30",
+  "short_name": "SmetaMaster",
   "display": "standalone",
   "start_url": "./",
   "background_color": "#121a28",
@@ -19,5 +19,5 @@
   ],
   "id": "./",
   "scope": "./",
-  "lang": "ru"
+  "lang": "en"
 }
