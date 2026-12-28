@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>DMV Practice Test — Free 10 Questions | Pass Exam USA</title>
-<meta name="description" content="Free 10-question DMV practice test with the trickiest scenarios drivers miss. Road signs, traffic laws, parking, DUI rules. Pass your Driver's License exam!">
-<link rel="canonical" href="https://dimaedwardsehk.github.io/pass-exam-usa/dmv-demo.html">
+<meta name="description" content="Free 10-question DMV practice test with the trickiest scenarios drivers miss. Road signs, traffic laws, parking, DUI rules.">
+<link rel="canonical" href="https://passexamusa.org/dmv-demo.html">
+<script src="ga4.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -340,6 +341,21 @@
     text-decoration: none; text-align: center;
     box-shadow: 0 10px 28px -8px rgba(59,130,246,.5);
   }
+  .missed-box {
+    margin: 4px 0 14px; padding: 12px 14px;
+    background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.35);
+    border-radius: 12px; text-align: left;
+  }
+  .missed-box h4 {
+    margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #FCA5A5;
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .missed-box ul { list-style: none; margin: 0; padding: 0; }
+  .missed-box li { padding: 7px 0; font-size: 12.5px; line-height: 1.45; color: var(--text); border-top: 1px solid rgba(239,68,68,.18); }
+  .missed-box li:first-child { border-top: none; }
+  .missed-box .missed-q { display: block; font-weight: 600; }
+  .missed-box .missed-a { display: block; color: var(--muted); margin-top: 2px; }
+  .missed-box .missed-a b { color: var(--good); font-weight: 700; }
   .restart-btn {
     margin-top: 10px; background: transparent;
     color: var(--muted); border: 1px solid var(--border);
@@ -443,7 +459,7 @@
 
   <div class="top-bar">
     <div class="brand">
-      <a href="https://dimaedwardsehk.github.io/pass-exam-usa/">
+      <a href="https://passexamusa.org/">
         <div class="brand-mark">PE</div>
         <div>
           <div class="brand-name">Pass Exam USA</div>
@@ -628,6 +644,8 @@ let current = 0;
 let correctCount = 0;
 let answered = false;
 let feedbackCollapsed = false;
+let userAnswers = [];
+let demoStarted = false;
 
 function esc(s) {
   if (s == null) return '';
@@ -703,6 +721,11 @@ function onAnswer(chosenId) {
   const correct = q.correctAnswer;
   const wasCorrect = chosenId === correct;
   if (wasCorrect) correctCount++;
+  userAnswers[current] = chosenId;
+  if (!demoStarted) {
+    demoStarted = true;
+    if (window.peTrack) window.peTrack('demo_start', { demo: 'dmv', question: current + 1 });
+  }
 
   document.querySelectorAll('.option').forEach(btn => {
     btn.disabled = true;
@@ -746,6 +769,24 @@ function renderResults() {
   const area = document.getElementById('resultsArea');
   area.style.display = 'block';
 
+  if (window.peTrack) window.peTrack('demo_complete', { demo: 'dmv', score: correctCount, total: questions.length });
+
+  const missed = questions
+    .map((q, i) => ({ q, chosen: userAnswers[i] }))
+    .filter(x => !x.chosen || x.chosen !== x.q.correctAnswer);
+  let missedHtml = '';
+  if (missed.length) {
+    missedHtml = '<div class="missed-box"><h4>Questions you missed (' + missed.length + ')</h4><ul>';
+    missed.forEach(({ q, chosen }) => {
+      const correctOpt = q.options.find(o => o.id === q.correctAnswer);
+      const chosenOpt = q.options.find(o => o.id === chosen);
+      missedHtml += '<li><span class="missed-q">' + esc(q.text) + '</span>'
+        + '<span class="missed-a">Your answer: ' + (chosenOpt ? esc(chosenOpt.text) : '—')
+        + '<br>Correct answer: <b>' + esc(correctOpt ? correctOpt.text : q.correctAnswer) + '</b></span></li>';
+    });
+    missedHtml += '</ul></div>';
+  }
+
   const pct = Math.round((correctCount / questions.length) * 100);
   let verdict = '';
   if (pct >= 80) verdict = 'Strong result! Lock it in with the full test.';
@@ -777,16 +818,17 @@ function renderResults() {
     + '<div class="cta-box">'
     + '<h3>Get the full DMV Practice Test 2026</h3>'
     + '<ul class="cta-list">'
-    + '<li>100+ questions covering all 50 states</li>'
-    + '<li>Road signs, traffic laws, parking, DUI rules</li>'
-    + '<li>Works fully offline</li>'
-    + '<li>Lifetime access, no subscription</li>'
+    + '<li>100 DMV practice questions: road signs, traffic laws, parking, DUI rules</li>'
+    + '<li>Detailed explanations for every answer</li>'
+    + '<li>Android app + web version for iPhone</li>'
+    + '<li>Works offline · Lifetime access, no subscription</li>'
     + '</ul>'
     + '<div class="cta-price-row">'
     + '<div class="cta-price">$4.99</div>'
     + '<div class="cta-price-sub">one-time payment · lifetime access</div>'
     + '</div>'
-    + '<a class="cta-btn" href="https://passexamusa.org/#dmv">Get Full DMV Prep →</a>'
+    + missedHtml
+    + '<a class="cta-btn" href="https://www.creem.io/payment/prod_7Aqov6YePh4KBNWV2EO3tE" target="_blank" rel="noopener" data-product="dmv">Unlock full test — $4.99</a>'
     + '</div>'
     + '<button class="restart-btn" id="restartBtn">Restart Demo</button>'
     + '</div>';
@@ -799,7 +841,7 @@ function renderResults() {
   });
 
   document.getElementById('restartBtn').addEventListener('click', () => {
-    current = 0; correctCount = 0;
+    current = 0; correctCount = 0; userAnswers = []; demoStarted = false;
     document.getElementById('quizArea').style.display = '';
     area.style.display = 'none';
     renderQuestion();

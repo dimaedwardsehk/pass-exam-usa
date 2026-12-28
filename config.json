@@ -1,5 +1,5 @@
 {
-  "_comment": "ÃÂÃÂÃÂÃÂ»ÃÂÃÂ°ÃÂÃÂ²ÃÂÃÂ½ÃÂÃÂÃÂÃÂ¹ ÃÂÃÂºÃÂÃÂ¾ÃÂÃÂ½ÃÂÃÂÃÂÃÂ¸ÃÂÃÂ³ ÃÂÃÂÃÂÃÂ°ÃÂÃÂ¹ÃÂÃÂÃÂÃÂ° Pass Exam USA. ÃÂÃÂÃÂÃÂµÃÂÃÂ½ÃÂÃÂÃÂÃÂ¹ ÃÂÃÂÃÂÃÂµÃÂÃÂ½ÃÂÃÂ, ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ»ÃÂÃÂºÃÂÃÂ¸, ÃÂÃÂ°ÃÂÃÂºÃÂÃÂÃÂÃÂ¸ÃÂÃÂ¸ ÃÂÃÂ¿ÃÂÃÂÃÂÃÂÃÂÃÂ¼ÃÂÃÂ¾ ÃÂÃÂ·ÃÂÃÂ´ÃÂÃÂµÃÂÃÂÃÂÃÂ.",
+  "_comment": "Pass Exam USA store configuration. Products, prices, checkout links (Creem) and promo settings. The site renders buy buttons from this file; keep payment_links URLs in sync with Creem.",
   "products": {
     "real_estate": {
       "title": "Real Estate License",
@@ -17,8 +17,8 @@
         }
       },
       "payment_links": {
-        "payhip": {
-          "url": "https://payhip.com/b/Agjxt",
+        "creem": {
+          "url": "https://www.creem.io/payment/prod_2N87cyrOVVtnKzPIDW8IYl",
           "enabled": true,
           "label": "Buy Now - $14.99"
         },
@@ -60,8 +60,8 @@
         }
       },
       "payment_links": {
-        "payhip": {
-          "url": "https://payhip.com/b/FEgQH",
+        "creem": {
+          "url": "https://www.creem.io/payment/prod_3HAW5YJ6dfZtixIzPMgpQ",
           "enabled": true,
           "label": "Buy Now - $9.99"
         },
@@ -103,10 +103,53 @@
         }
       },
       "payment_links": {
-        "payhip": {
-          "url": "https://payhip.com/b/qv3fM",
+        "creem": {
+          "url": "https://www.creem.io/payment/prod_7Aqov6YePh4KBNWV2EO3tE",
           "enabled": true,
           "label": "Buy Now - $4.99"
+        },
+        "patreon": {
+          "url": "",
+          "enabled": false,
+          "label": "Buy on Patreon"
+        },
+        "lemonsqueezy": {
+          "url": "",
+          "enabled": false,
+          "label": "Buy via Lemon Squeezy"
+        },
+        "gumroad": {
+          "url": "",
+          "enabled": false,
+          "label": "Buy on Gumroad"
+        },
+        "telegram": {
+          "url": "",
+          "enabled": false,
+          "label": "Pay via Telegram"
+        }
+      }
+    },
+    "smetamaster": {
+      "title": "SmetaMaster SM30",
+      "price": 7.0,
+      "currency": "$",
+      "status": "available",
+      "stores": {
+        "app_store": {
+          "url": "",
+          "enabled": false
+        },
+        "google_play": {
+          "url": "",
+          "enabled": false
+        }
+      },
+      "payment_links": {
+        "creem": {
+          "url": "https://www.creem.io/payment/prod_15RoJGxXjePLJuM5TnCyas",
+          "enabled": true,
+          "label": "Buy Now - $7.00"
         },
         "patreon": {
           "url": "",

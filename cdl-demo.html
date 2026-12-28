@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CDL Practice Test — Free 15 Questions | Pass Exam USA</title>
 <meta name="description" content="Free 15-question CDL practice test with the toughest scenarios drivers miss: tire blowouts, hazmat, doubles, tankers. Translations in EN, RU, ES, PL.">
-<link rel="canonical" href="https://dimaedwardsehk.github.io/pass-exam-usa/cdl-demo.html">
+<link rel="canonical" href="https://passexamusa.org/cdl-demo.html">
+<script src="ga4.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -721,6 +722,7 @@ let current = 0;
 let correctCount = 0;
 let answered = false;
 let feedbackCollapsed = false;
+let demoStarted = false;
 
 const TOPIC_LABELS = {
   'emergencies': 'EMERGENCIES',
@@ -828,6 +830,10 @@ function onAnswer(chosenId) {
   const correct = q.correctAnswer;
   const wasCorrect = chosenId === correct;
   if (wasCorrect) correctCount++;
+  if (!demoStarted) {
+    demoStarted = true;
+    if (window.peTrack) window.peTrack('demo_start', { demo: 'cdl', question: current + 1 });
+  }
 
   document.querySelectorAll('.option').forEach(btn => {
     btn.disabled = true;
@@ -880,6 +886,7 @@ function onAnswer(chosenId) {
 }
 
 function renderResults() {
+  if (window.peTrack) window.peTrack('demo_complete', { demo: 'cdl', score: correctCount, total: questions.length });
   document.getElementById('quizArea').style.display = 'none';
   const area = document.getElementById('resultsArea');
   area.style.display = 'block';
@@ -927,7 +934,7 @@ function renderResults() {
           + '<div class="cta-price">$9.99</div>'
           + '<div class="cta-price-sub">one-time payment · lifetime access</div>'
         + '</div>'
-        + '<a class="cta-btn" href="index.html#cdl">Get Full CDL Prep →</a>'
+        + '<a class="cta-btn" href="index.html#cdl" data-product="cdl">Get Full CDL Prep →</a>'
       + '</div>'
       + '<button class="restart-btn" id="restartBtn">Restart Demo</button>'
     + '</div>';
@@ -940,7 +947,7 @@ function renderResults() {
   });
 
   document.getElementById('restartBtn').addEventListener('click', () => {
-    current = 0; correctCount = 0;
+    current = 0; correctCount = 0; demoStarted = false;
     document.getElementById('quizArea').style.display = '';
     area.style.display = 'none';
     renderQuestion();

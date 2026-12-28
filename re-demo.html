@@ -12,7 +12,9 @@
 
 <meta name="description" content="Free 15-question Real Estate practice test: fiduciary duties, 1031 exchange, lead paint disclosure, Fair Housing, TREC, California TDS, Florida Johnson v. Davis, RE math.">
 
-<link rel="canonical" href="https://dimaedwardsehk.github.io/pass-exam-usa/re-demo.html">
+<link rel="canonical" href="https://passexamusa.org/re-demo.html">
+
+<script src="ga4.js" defer></script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 
@@ -1548,6 +1550,8 @@ let answered = false;
 
 let feedbackCollapsed = false;
 
+let demoStarted = false;
+
 
 
 function escapeHtml(s) {
@@ -1704,6 +1708,14 @@ function onAnswer(chosenId) {
 
   if (wasCorrect) correctCount++;
 
+  if (!demoStarted) {
+
+    demoStarted = true;
+
+    if (window.peTrack) window.peTrack('demo_start', { demo: 'real_estate', question: current + 1 });
+
+  }
+
 
 
   document.querySelectorAll('.option').forEach(btn => {
@@ -1781,6 +1793,8 @@ function onAnswer(chosenId) {
 
 
 function renderResults() {
+
+  if (window.peTrack) window.peTrack('demo_complete', { demo: 'real_estate', score: correctCount, total: questions.length });
 
   document.getElementById('quizArea').style.display = 'none';
 
@@ -1876,7 +1890,7 @@ function renderResults() {
 
         + '</div>'
 
-        + '<a class="cta-btn" href="index.html#real-estate">Get Full Real Estate Prep →</a>'
+        + '<a class="cta-btn" href="index.html#real-estate" data-product="real_estate">Get Full Real Estate Prep →</a>'
 
       + '</div>'
 
@@ -1902,7 +1916,7 @@ function renderResults() {
 
   document.getElementById('restartBtn').addEventListener('click', () => {
 
-    current = 0; correctCount = 0;
+    current = 0; correctCount = 0; demoStarted = false;
 
     document.getElementById('quizArea').style.display = '';
 
